@@ -8,6 +8,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&amp;display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.577.0/dist/umd/lucide.min.js"></script>
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
   <style>
     :root {
       --ink: #213c46;
@@ -246,25 +256,6 @@
       margin: 0 0 18px;
       color: var(--ink);
     }
-    .fraction {
-      display: inline-flex;
-      flex-direction: column;
-      align-items: center;
-      vertical-align: middle;
-      line-height: 1.05;
-      font-size: .88em;
-      margin: 0 .14em;
-      transform: translateY(-.04em);
-    }
-    .fraction span:first-child {
-      display: block;
-      border-bottom: 2px solid currentColor;
-      padding: 0 .2em .1em;
-    }
-    .fraction span:last-child {
-      display: block;
-      padding-top: .1em;
-    }
 
     .answer-row {
       display: flex;
@@ -321,7 +312,19 @@
       letter-spacing: .06em;
       margin: 0 0 8px;
     }
-    .ticket-name { font-size: 16.5px; font-weight: 900; margin: 0 0 6px; overflow-wrap: anywhere; }
+    .ticket-name { font-size: 16.5px; font-weight: 900; margin: 0 0 8px; overflow-wrap: anywhere; }
+    .ticket-time {
+      display: inline-block;
+      margin: 0 0 10px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1.5px solid #edd08c;
+      color: #874e18;
+      font-size: 14px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
     .ticket-note { font-size: 14px; margin: 0; }
 
     .confetti { pointer-events: none; position: fixed; inset: 0; overflow: hidden; z-index: 10; }
@@ -389,7 +392,7 @@
       <img id="question-illustration" class="canva-image" src="./math-students.png" alt="Minh họa hai học sinh ngồi học giữa các ký hiệu và hình vẽ toán học" loading="lazy">
      </figure>
      <p class="question-label">Thử thách số 2</p>
-     <h2 id="question-title" class="question-text">Trung tâm dạy nghề có số học viên nam bằng <span class="fraction" role="img" aria-label="ba phần hai"><span>3</span><span>2</span></span> số học viên nữ. Hôm qua, 12 học viên nam đi khám sức khỏe định kì nên số học viên nam còn lại tại trung tâm bằng số học viên nữ. Hỏi trung tâm có tất cả bao nhiêu học viên?</h2>
+     <h2 id="question-title" class="question-text">Trung tâm dạy nghề có số học viên nam bằng $\dfrac{3}{2}$ số học viên nữ. Hôm qua, 12 học viên nam đi khám sức khỏe định kì nên số học viên nam còn lại tại trung tâm bằng số học viên nữ. Hỏi trung tâm có tất cả bao nhiêu học viên?</h2>
      <form id="answer-form">
       <div class="answer-row">
        <div class="answer-field">
@@ -411,6 +414,7 @@
       <span class="gift-image" role="img" aria-label="Hộp quà">🎁</span>
       <div class="correct-text">CHÍNH XÁC</div>
       <div id="ticket-student" class="ticket-name"></div>
+      <div id="ticket-time" class="ticket-time"></div>
       <p class="ticket-note">Chúc mừng em đã trả lời đúng! Hãy mang phiếu này đến thầy cô để nhận quà nhé.</p>
      </div>
     </section>
@@ -437,7 +441,7 @@
       const DURATION = 180000;
       const screens = ['intro', 'question', 'correct', 'wrong', 'timeout'];
       const $ = id => document.getElementById(id);
-      let state = { screen: 'intro', name: '', studentClass: '', startedAt: null, sound: true };
+      let state = { screen: 'intro', name: '', studentClass: '', startedAt: null, elapsedMs: null, sound: true };
       let audioContext, lastTick = -1;
 
       try {
@@ -445,9 +449,25 @@
         if (saved && screens.includes(saved.screen)) state = { ...state, ...saved };
       } catch (_) {}
 
+      function typesetMath() {
+        if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+          window.MathJax.typesetPromise().catch(() => {});
+        }
+      }
+      function formatElapsed(ms) {
+        const totalSeconds = Math.max(0, Math.round(Number(ms || 0) / 1000));
+        const minutes = Math.floor(totalSeconds / 60);
+        const seconds = totalSeconds % 60;
+        if (minutes > 0) {
+          return `${String(minutes).padStart(2, '0')} phút ${String(seconds).padStart(2, '0')} giây`;
+        }
+        return `${seconds} giây`;
+      }
       function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (_) { return false; } }
       function finish(screen) {
         if (state.screen !== 'question') return;
+        const usedMs = Math.min(DURATION, Math.max(0, Date.now() - Number(state.startedAt || Date.now())));
+        state.elapsedMs = usedMs;
         state.screen = screen;
         save();
         render();
@@ -485,6 +505,7 @@
         screens.forEach(s => $(s + '-screen').classList.toggle('active', state.screen === s));
         $('student-pill').textContent = state.name + ' · Lớp ' + state.studentClass;
         $('ticket-student').textContent = state.name + ' · Lớp ' + state.studentClass;
+        $('ticket-time').textContent = '⏱ Thời gian trả lời: ' + formatElapsed(state.elapsedMs);
         const playable = state.screen === 'question';
         $('answer-input').disabled = !playable;
         $('submit-answer').disabled = !playable;
@@ -496,6 +517,7 @@
         $('sound-toggle').querySelector('svg')?.remove();
         const icon = document.createElement('i'); icon.setAttribute('data-lucide', state.sound ? 'volume-2' : 'volume-x');
         $('sound-toggle').prepend(icon); lucide.createIcons();
+        typesetMath();
         updateTimer();
       }
       function updateTimer() {
@@ -513,7 +535,7 @@
         if (state.screen !== 'intro') return;
         const name = $('student-name').value.trim(), studentClass = $('student-class').value.trim();
         if (!name || !studentClass) return;
-        state = { ...state, name, studentClass, startedAt: Date.now(), screen: 'question' };
+        state = { ...state, name, studentClass, startedAt: Date.now(), elapsedMs: null, screen: 'question' };
         if (!save()) { state.screen = 'intro'; state.startedAt = null; $('start-message').textContent = 'Không thể lưu lượt chơi trong trình duyệt này. Hãy bật bộ nhớ trình duyệt để bắt đầu.'; return; }
         lastTick = -1; audio(); render(); $('answer-input').focus();
       });
